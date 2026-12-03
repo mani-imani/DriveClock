@@ -11,6 +11,9 @@ import android.graphics.drawable.RippleDrawable;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.text.SpannableString;
+import android.text.Spanned;
+import android.text.style.ForegroundColorSpan;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
@@ -61,6 +64,8 @@ public class MainActivity extends Activity {
     private boolean controlsShown;
     private int shownLevel = -1;
     private int lastW = -1, lastH = -1;
+    private String lastTime = "";
+    private boolean lastColonOn = false;
 
     // ================================================================== lifecycle
 
@@ -130,13 +135,28 @@ public class MainActivity extends Activity {
     private void render() {
         Calendar c = new GregorianCalendar();
         String time = Text.time(c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE));
-        if (!time.contentEquals(timeView.getText())) timeView.setText(time);
+        // The colon blinks once a second: it is the second hand. On odd seconds it
+        // is drawn transparent, so its width stays and the digits never shift.
+        boolean colonOn = Text.colonOn(c.get(Calendar.SECOND));
+        if (!time.equals(lastTime) || colonOn != lastColonOn) {
+            lastTime = time;
+            lastColonOn = colonOn;
+            SpannableString shown = new SpannableString(time);
+            int colon = time.indexOf(':');
+            if (colon >= 0) {
+                shown.setSpan(new ForegroundColorSpan(colonOn ? C_TEXT : Color.TRANSPARENT),
+                        colon, colon + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            }
+            timeView.setText(shown);
+        }
         String date = Jalali.format(c);
         if (!date.contentEquals(dateView.getText())) dateView.setText(date);
 
         long now = c.getTimeInMillis();
         long start = prefs.getLong(Prefs.TRIP_START, 0);
-        if (start <= 0 || start > now || now - start > 24 * 3600_000L) {
+        // Only a missing or future start is repaired. A trip longer than a day
+        // is not silently restarted: it keeps counting.
+        if (start <= 0 || start > now) {
             start = now;
             prefs.edit().putLong(Prefs.TRIP_START, now).apply();
         }
@@ -207,7 +227,11 @@ public class MainActivity extends Activity {
 
     private void bump(boolean start, int delta) {
         String key = start ? Prefs.NIGHT_START : Prefs.NIGHT_END;
+        String otherKey = start ? Prefs.NIGHT_END : Prefs.NIGHT_START;
         int v = (prefs.getInt(key, start ? 18 : 6) + delta + 24) % 24;
+        // Start and end must never meet: equal bounds mean "never night" in
+        // Prefs.level, which the +/- buttons can never mean. Step once more.
+        if (v == prefs.getInt(otherKey, start ? 6 : 18)) v = (v + delta + 24) % 24;
         prefs.edit().putInt(key, v).apply();
         refreshControls();
         applyLevel();

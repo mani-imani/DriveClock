@@ -26,6 +26,11 @@ final class Text {
         return two(h) + ":" + two(m);
     }
 
+    /** The time colon is lit on even seconds and dark on odd ones: a second hand. */
+    static boolean colonOn(int second) {
+        return second % 2 == 0;
+    }
+
     /** "۱۸:۰۰" */
     static String hour(int h) {
         return two(h) + ":" + two(0);

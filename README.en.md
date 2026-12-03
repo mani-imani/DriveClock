@@ -16,7 +16,8 @@ Many drivers switch the head unit's screen off at night because it's too bright.
 ## Features
 
 - **Big 24-hour clock** in the middle of the screen, with Persian digits in the Vazirmatn font. Below it: the **Jalali date and weekday**, for example "پنجشنبه ۲۸ آبان ۱۴۰۵".
-- **Drive time:** counted from the moment the car is switched on and shown dimly under the date, e.g. "۴۲ دقیقه رانندگی" (42 minutes of driving). If the car is off for under 10 minutes, it counts as the same trip. It counts from ignition, not from movement.
+- **Drive time:** counted from the moment the car is switched on and shown dimly under the date, e.g. "۴۲ دقیقه رانندگی" (42 minutes of driving). Every time the car is switched on, the count starts again from zero, even if it was off for only a few seconds. It counts from ignition, not from movement.
+- **Second hand:** the colon between hours and minutes blinks once a second — lit for one second, dark for the next — so the clock feels alive without adding anything to the screen.
 - **Four brightness modes:** normal, low, very low and automatic. Tap the screen for the controls; they leave on their own after a few seconds. Automatic uses *low* during night hours. The default night is 18:00 to 06:00, adjustable with the + and − buttons.
 - **Dimming:** the app asks the system for lower screen brightness and also draws a dark overlay. Some head units drive their backlight from the board and ignore the request, but the overlay always works. An LCD never gets as black as a screen that is off.
 - **Full-screen:** the head unit's top bar is hidden. Swipe down from the top edge, or tap the top edge, to show it for a few seconds.
@@ -46,10 +47,10 @@ The clock, the date and the brightness modes work on any Android device. Coming 
 When the car is switched off, the head unit goes to sleep and force-stops every user-installed app. A force-stopped app doesn't receive regular Android broadcasts. But the vendor system sends its own broadcasts before sleeping and after waking (`android.car.action.ENTER_SLEEP`, `EXIT_SLEEP`, `CAR_BOOT_COMPLETED`), and those also reach stopped apps:
 
 - **Before sleep:** DriveClock notes whether the clock was on screen. If you left the app with the Back button, it won't open itself next time.
-- **After wake-up:** DriveClock waits about 10 seconds. If no music is playing, it brings the clock to the screen. If music is playing, the music player (for example DrivePlay) comes first.
+- **After wake-up:** DriveClock waits about 10 seconds. If no music is playing, it brings the clock to the screen. If music is playing, the music player (for example DrivePlay) comes first, and the clock checks again for about two minutes in case the music stops.
 - **Trip start:** every time the car is switched on, the drive time starts again from zero.
 
-**It's safe for the car.** These broadcasts are sent by the head unit's own system to every app; DriveClock only listens. It sends no commands to the car and does nothing in the background while the unit sleeps. The app runs a short service for about 10 seconds after the car starts, then stops it.
+**It's safe for the car.** These broadcasts are sent by the head unit's own system to every app; DriveClock only listens. It sends no commands to the car and does nothing in the background while the unit sleeps. The app runs a short service after the car starts (usually about 10 seconds; up to about two minutes if music is playing, while it waits for the music to stop), then stops it.
 
 After installing, the app must be opened at least once so these broadcasts can reach it.
 
@@ -64,8 +65,9 @@ After installing, the app must be opened at least once so these broadcasts can r
 GitHub Actions builds every push to `main`. When `versionName` changes, the APK is also published to Releases automatically.
 
 ```bash
-# JDK 17 + Android SDK (compileSdk 34) + Gradle 8.7
-gradle assembleRelease
+# JDK 17 + Android SDK (compileSdk 34)
+./gradlew assembleRelease
+./gradlew testDebugUnitTest   # unit tests: Jalali date, text and brightness modes
 ```
 
 To release, bump `versionName` and `versionCode` in `app/build.gradle`, add a `## x.y.z` section to `CHANGELOG.md`, and push.
