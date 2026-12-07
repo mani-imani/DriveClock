@@ -23,6 +23,7 @@ import android.view.animation.DecelerateInterpolator;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import java.util.Calendar;
 import java.util.GregorianCalendar;
@@ -75,6 +76,7 @@ public class MainActivity extends Activity {
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         getWindow().setBackgroundDrawable(new ColorDrawable(Color.BLACK));
         prefs = Prefs.get(this);
+        Ignition.processStart(this);
         chrome = new Chrome(this);
         fMedium = font("vazirmatn_Medium");
         fBold = font("vazirmatn_Bold");
@@ -88,6 +90,7 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         sVisible = true;
+        Ignition.sync(this);
         prefs.edit().putBoolean(Prefs.VISIBLE, true).putBoolean(Prefs.LEFT_BY_USER, false).commit();
         chrome.start();
         shownLevel = -1;
@@ -101,6 +104,10 @@ public class MainActivity extends Activity {
                 .putLong(Prefs.PAUSED_AT, System.currentTimeMillis()).commit();
         main.removeCallbacks(tick);
         main.removeCallbacks(hideTask);
+        // the panel must not still be open (and never auto-hide) when the clock comes back
+        controlsShown = false;
+        controls.animate().cancel();
+        controls.setVisibility(View.GONE);
         chrome.stop();
         super.onPause();
     }
@@ -152,15 +159,11 @@ public class MainActivity extends Activity {
         String date = Jalali.format(c);
         if (!date.contentEquals(dateView.getText())) dateView.setText(date);
 
-        long now = c.getTimeInMillis();
-        long start = prefs.getLong(Prefs.TRIP_START, 0);
-        // Only a missing or future start is repaired. A trip longer than a day
-        // is not silently restarted: it keeps counting.
-        if (start <= 0 || start > now) {
-            start = now;
-            prefs.edit().putLong(Prefs.TRIP_START, now).apply();
-        }
-        String trip = Text.drive(now - start);
+        // A new trip starts if the head unit was switched off (or restarted) since the last
+        // look. The length comes from the system's monotonic clock, so a wrong or corrected
+        // wall-clock date never changes it.
+        Ignition.sync(this);
+        String trip = Text.drive(Ignition.tripMs(this));
         if (!trip.contentEquals(tripView.getText())) tripView.setText(trip);
         tripView.setVisibility(trip.isEmpty() ? View.INVISIBLE : View.VISIBLE);
 
@@ -180,6 +183,16 @@ public class MainActivity extends Activity {
         WindowManager.LayoutParams lp = getWindow().getAttributes();
         lp.screenBrightness = BRIGHTNESS[level];
         getWindow().setAttributes(lp);
+    }
+
+    /** Long press: version, why the trip began, and the last message the system sent. */
+    private void showInfo() {
+        String version = "";
+        try {
+            version = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+        } catch (Throwable ignored) {
+        }
+        Toast.makeText(this, Ignition.describe(this, version), Toast.LENGTH_LONG).show();
     }
 
     // ================================================================== controls
@@ -252,6 +265,10 @@ public class MainActivity extends Activity {
         root = new FrameLayout(this);
         root.setBackgroundColor(Color.BLACK);
         root.setOnClickListener(v -> toggleControls());
+        root.setOnLongClickListener(v -> {
+            showInfo();
+            return true;
+        });
 
         center = new LinearLayout(this);
         center.setOrientation(LinearLayout.VERTICAL);

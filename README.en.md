@@ -50,6 +50,10 @@ When the car is switched off, the head unit goes to sleep and force-stops every 
 - **After wake-up:** DriveClock waits about 10 seconds. If no music is playing, it brings the clock to the screen. If music is playing, the music player (for example DrivePlay) comes first, and the clock checks again for about two minutes in case the music stops.
 - **Trip start:** every time the car is switched on, the drive time starts again from zero.
 
+The broadcasts alone are not trusted: a missed one must not break the drive time. So the app also asks the head unit itself, each time it looks at the trip. A restart, a deep sleep, or the app being stopped while the clock was on screen all start a new trip. The length comes from the system's monotonic clock, so a wrong or corrected date on the unit never changes it.
+
+**Long press** on the screen shows the version, why the current trip began and the last system message received. If it says no message has arrived yet, the vendor broadcasts don't reach the app on that unit, and the head-unit checks above do the work.
+
 **It's safe for the car.** These broadcasts are sent by the head unit's own system to every app; DriveClock only listens. It sends no commands to the car and does nothing in the background while the unit sleeps. The app runs a short service after the car starts (usually about 10 seconds; up to about two minutes if music is playing, while it waits for the music to stop), then stops it.
 
 After installing, the app must be opened at least once so these broadcasts can reach it.
@@ -84,6 +88,8 @@ app/src/main/java/ir/maniimani/driveclock/
 ├── Prefs.java          Settings and shared state
 ├── Chrome.java         Full-screen mode, top-bar strip
 ├── SleepReceiver.java  Vendor sleep/wake broadcasts, trip start
+├── Ignition.java       Trip clock: restart / deep-sleep / force-stop checks
+├── Trip.java           The pure rules for when a trip restarts
 └── ShowService.java    Brings the clock back after wake-up (music first)
 ```
 

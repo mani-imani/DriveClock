@@ -36,6 +36,7 @@
                 <action android:name="android.car.action.EXIT_SLEEP" />
                 <action android:name="android.car.action.CAR_BOOT_COMPLETED" />
                 <action android:name="android.car.action.CAR_APP_INIT_COMPLETED" />
+                <action android:name="android.intent.action.QUICKBOOT_POWERON" />
             </intent-filter>
         </receiver>
     </application>
